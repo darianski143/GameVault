@@ -299,6 +299,20 @@ Checking the data and the protections (DB and backend running):
 Expected: 400 „Genul nu există”, then 201 with the title saved as plain text. Reset to the
 seed data with `docker compose down -v` followed by `docker compose up -d`.
 
+### Stage 10 Verification Table
+
+| ID | Requirement | Where (permalink) | How to check |
+| :--- | :--- | :--- | :--- |
+| S10-R1 | three tables with primary and foreign keys | [database/schema.sql#L20-L48](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/database/schema.sql#L20-L48) | read |
+| S10-R2 | data survives server and container restart | [docker-compose.yml#L17-L21](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/docker-compose.yml#L17-L21) (volume `db_data`) | restart, refresh |
+| S10-R3 | list shows the genre name via JOIN | [routes/jocuri.js#L11-L16](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/backend/src/routes/jocuri.js#L11-L16) (`SELECT_JOC`) | open the list |
+| S10-R4 | add, edit, toggle, delete from the UI | [JocDetaliuPage.jsx#L42-L56](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/frontend/src/pages/JocDetaliuPage.jsx#L42-L56), [JocDetaliuPage.jsx#L83-L137](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/frontend/src/pages/JocDetaliuPage.jsx#L83-L137) | try each |
+| S10-R5 | no SQL built from client values | [routes/jocuri.js](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/backend/src/routes/jocuri.js) (all queries use `?`) | search for `${` in queries |
+| S10-R6 | .env not on GitHub, app user is not root | [.gitignore](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/.gitignore), [backend/.env.example](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/backend/.env.example) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [README.md#stage-10-mariadb-and-full-crud](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/README.md#stage-10-mariadb-and-full-crud), [ai-log/etapa-10.md](https://github.com/darianski143/GameVault/blob/4d94cd28100a5eb55bfda591b51eebb441aad62c/ai-log/etapa-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed | [4d94cd2](https://github.com/darianski143/GameVault/commit/4d94cd28100a5eb55bfda591b51eebb441aad62c) | commit history |
+
 ## Verification checklist
 
 | ID | Requirement | Where (permalink) | How to check |

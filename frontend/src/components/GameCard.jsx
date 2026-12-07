@@ -24,6 +24,7 @@ export default function GameCard({ game, onToggle, onDelete }) {
           <span className={`badge badge-${game.platforma}`}>
             {ETICHETE_PLATFORMA[game.platforma] || game.platforma}
           </span>
+          {game.gen_nume && <span className={styles.gen}>{game.gen_nume}</span>}
         </div>
       </div>
       <div className={styles.actions}>

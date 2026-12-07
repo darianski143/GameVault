@@ -12,7 +12,7 @@ Track gaming platforms, playthrough statuses, and gaming genres in one clean int
 | platform | fixed values | PC, PlayStation, Xbox |
 | developer | text | optional, shown only on the detail page (from stage 8) |
 | year | number | optional, release year, shown only on the detail page (from stage 8) |
-| genre | relation | RPG, Survival Horror, Simulation/Racing (from week 10) |
+| genre | relation | `gen_id` → table `genuri`: RPG, Survival Horror, Simulare și curse, Acțiune-aventură (from stage 10) |
 | user | relation | the owner of the collection (from week 11) |
 
 Sample data used across all stages:
@@ -21,11 +21,16 @@ Sample data used across all stages:
 3. Assetto Corsa Competizione, active, PC
 
 ## How to run
-    cd backend && npm install && npm run dev      # terminal 1, port 3001
+Requires Docker Desktop (running) for the database.
+
+    cp .env.example .env                          # repo root, then change the passwords
+    docker compose up -d                          # MariaDB on port 3306
+    cd backend && cp .env.example .env            # same DB_* values as the root .env
+    npm install && npm run dev                    # terminal 1, port 3001
     cd frontend && npm install && npm run dev     # terminal 2, port 5173
 
 The API address is read from `VITE_API_URL` (see `frontend/.env.example`); the backend
-reads `PORT` and `CORS_ORIGIN` (see `backend/.env.example`), both with working defaults.
+reads `PORT`, `CORS_ORIGIN` and the `DB_*` connection values (see `backend/.env.example`).
 The static mockup from stage 1 is in `mockup/` and opens directly in a browser.
 
 ## AI usage
@@ -38,6 +43,7 @@ The static mockup from stage 1 is in `mockup/` and opens directly in a browser.
 | Claude | Stage 7: adapting the guide to GameVault (GameForm, CRUD requests, tw.json, data-testid) and documentation |
 | Claude | Stage 8: adapting the guide to GameVault (React Router, Layout, detail page, CSS Modules) and documentation |
 | Claude | Stage 9: adapting the guide to GameVault (Express backend, `/jocuri` routes, server validation, CORS) and documentation |
+| Claude | Stage 10: adapting the guide to GameVault (MariaDB in Docker, schema with `jocuri` / `genuri` / `users`, parameterized queries, JOIN, edit on the detail page) and documentation |
 
 Details per stage: see the `ai-log/` folder.
 
@@ -51,7 +57,8 @@ Details per stage: see the `ai-log/` folder.
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
-- [ ] Stage 10: MariaDB and full CRUD
+- [x] Stage 10: MariaDB and full CRUD
+- [ ] Stage 11: authentication with JWT
 
 ## Stage 2: data logic
 
@@ -247,6 +254,50 @@ Testing without the interface (second terminal, backend running):
 
 Expected codes: 200, 201, 400, 404, 204. Opening the app at `http://127.0.0.1:5173`
 instead of `localhost` shows a CORS error in the console: a different origin than the allowed one.
+
+## Stage 10: MariaDB and full CRUD
+
+MariaDB runs in Docker. Data lives in three tables, with foreign keys,
+parameterized queries and a JOIN that brings the genre name with every
+game. Editing is done on the detail page.
+
+    cp .env.example .env
+    docker compose up -d
+
+- `docker-compose.yml` (repo root): `mariadb:11.4`, container `gamevault-db`, the `db_data`
+  volume keeps the data between restarts, `database/schema.sql` runs once on an empty volume,
+  healthcheck included; passwords come from the root `.env` (only `.env.example` is on GitHub)
+- `database/schema.sql`: `users`, `genuri` and `jocuri`; `jocuri.user_id` → `users` with
+  `ON DELETE CASCADE`, `jocuri.gen_id` → `genuri` with `ON DELETE SET NULL`;
+  `platforma ENUM('pc', 'playstation', 'xbox')` (same values as `validation.js` and
+  `constants.js`), `completed BOOLEAN`, optional `dezvoltator` and `an`; seed data: 4 genres,
+  a demo user and the same 7 games as before (Silksong has no genre, to show the LEFT JOIN)
+- `backend/src/db.js`: a `mysql2` connection pool; `server.js` loads `.env` with `dotenv`
+  and runs `SELECT 1` before listening, exiting with a clear message if the DB is down
+- `backend/src/routes/jocuri.js`: every query uses `?` placeholders; `SELECT_JOC` is the
+  `LEFT JOIN genuri` query reused for the list, the detail and the answer after POST / PATCH;
+  `mapJoc` turns `completed` from 0/1 into `true`/`false`; every query also filters by
+  `user_id` (demo user 1 until stage 11); PATCH builds `SET` only from the validated keys
+- `backend/src/routes/genuri.js`: `GET /genuri`; an unknown `gen_id` (`ER_NO_REFERENCED_ROW_2`)
+  becomes 400 „Genul nu există” instead of 500
+- `validation.js`: new `gen_id` (positive integer or `null`); `dezvoltator` and `an` accept
+  `null`, so they can be cleared from the edit form
+- frontend: `fetchGenuri` in `api.js`; `GameForm` is reused for add and edit (`initial`,
+  `onSubmit`, `submitLabel`, `resetDupaSalvare`, `arataStatus`) and has a genre select plus
+  developer and year fields; `GameCard` shows the genre next to the platform badge;
+  `JocDetaliuPage` has „Editează” (`detail-edit`) and „Șterge” (`detail-delete`, with confirm)
+- `tw.json` has `"categories": "genuri"` and `gen_id` in the sample
+
+Checking the data and the protections (DB and backend running):
+
+    docker compose exec db mariadb -u gamevault -p gamevault -t -e "SELECT j.id, j.titlu, j.completed, j.platforma, g.nume AS gen_nume FROM jocuri j LEFT JOIN genuri g ON g.id = j.gen_id"
+    curl -s -w ' -> %{http_code}\n' -X POST http://localhost:3001/jocuri \
+      -H "Content-Type: application/json" -d '{"titlu":"Lab","gen_id":99}'
+    curl -s -w ' -> %{http_code}\n' -X POST http://localhost:3001/jocuri \
+      -H "Content-Type: application/json" -d "{\"titlu\":\"x'); DROP TABLE jocuri; --\"}"
+
+Expected: 400 „Genul nu există”, then 201 with the title saved as plain text. Reset to the
+seed data with `docker compose down -v` followed by `docker compose up -d`.
 
 ## Verification checklist
 

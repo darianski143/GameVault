@@ -2,5 +2,6 @@
   "resource": "jocuri",
   "title": "titlu",
   "done": "completed",
-  "sample": { "platforma": "xbox" }
+  "sample": { "platforma": "xbox", "gen_id": 1 },
+  "categories": "genuri"
 }

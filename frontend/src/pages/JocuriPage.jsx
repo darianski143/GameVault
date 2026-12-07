@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import GameList from "../components/GameList.jsx";
 import GameForm from "../components/GameForm.jsx";
-import { createJoc, deleteJoc, fetchJocuri, updateJoc } from "../api.js";
+import { createJoc, deleteJoc, fetchGenuri, fetchJocuri, updateJoc } from "../api.js";
 import styles from "./JocuriPage.module.css";
 
-// Pagina principală: formularul și lista (conținutul din App.jsx de la Etapa 7)
+// Pagina principală: formularul și lista
 export default function JocuriPage() {
-  // Datele vin de la server (db.json prin json-server), deci lista pornește goală
+  // Datele vin de la server (MariaDB prin API-ul Express), deci lista pornește goală
   const [jocuri, setJocuri] = useState([]);
+  const [genuri, setGenuri] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -17,11 +18,15 @@ export default function JocuriPage() {
 
     async function load() {
       try {
-        const data = await fetchJocuri();
-        if (!ignore) setJocuri(data);
+        // cele două cereri pleacă în paralel
+        const [dateJocuri, dateGenuri] = await Promise.all([fetchJocuri(), fetchGenuri()]);
+        if (!ignore) {
+          setJocuri(dateJocuri);
+          setGenuri(dateGenuri);
+        }
       } catch (err) {
         if (!ignore) {
-          setError(`Nu am putut încărca jocurile: ${err.message}. Rulează npm run api?`);
+          setError(`Nu am putut încărca jocurile: ${err.message}. Rulează backendul și baza de date?`);
         }
       } finally {
         if (!ignore) setLoading(false);
@@ -37,8 +42,8 @@ export default function JocuriPage() {
   // Întâi serverul, apoi state-ul: pe ecran ajunge doar ce s-a salvat.
   // Fără try: eroarea ajunge înapoi în formular, care o afișează.
   async function handleAdd(joc) {
-    const creat = await createJoc(joc); // serverul întoarce jocul cu id
-    setJocuri((prev) => [...prev, creat]);
+    const creat = await createJoc(joc); // serverul întoarce jocul cu id și gen_nume
+    setJocuri((prev) => [creat, ...prev]); // cele mai noi primele, ca la server
   }
 
   async function handleToggleCompleted(id) {
@@ -69,7 +74,7 @@ export default function JocuriPage() {
     <div className={styles.grid}>
       <section className="panel">
         <h2>Adaugă un joc</h2>
-        <GameForm onAdd={handleAdd} />
+        <GameForm genuri={genuri} onSubmit={handleAdd} />
       </section>
 
       <section className="panel">
@@ -89,11 +94,7 @@ export default function JocuriPage() {
           </p>
         )}
         {!loading && (
-          <GameList
-            jocuri={jocuri}
-            onToggle={handleToggleCompleted}
-            onDelete={handleDelete}
-          />
+          <GameList jocuri={jocuri} onToggle={handleToggleCompleted} onDelete={handleDelete} />
         )}
       </section>
     </div>
